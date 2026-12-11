@@ -1,0 +1,54 @@
+name: Daily Short
+
+on:
+  schedule:
+    - cron: "17 15 * * *"   # täglich 16:17 Uhr (Winterzeit) / 17:17 Uhr (Sommerzeit)
+  workflow_dispatch: {}      # manuell starten über "Run workflow"
+
+permissions:
+  contents: write
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System-Pakete
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Python-Pakete
+        run: pip install -r requirements.txt
+      - name: Short erstellen + senden
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
+          CHANNEL_NICHE: ${{ vars.CHANNEL_NICHE }}
+          TIKTOK_MODE: ${{ vars.TIKTOK_MODE }}
+        run: python main.py
+      - name: Video als Backup speichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: short
+          path: output/
+          retention-days: 7
+      - name: Benutzte Themen speichern
+        if: always()
+        run: |
+          git config user.name "autoshorts-bot"
+          git config user.email "autoshorts-bot@users.noreply.github.com"
+          git add data/topics_used.json
+          git commit -m "Thema gespeichert" || exit 0
+          git push
